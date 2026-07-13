@@ -1,0 +1,5 @@
+# Zero Carbon merge governance
+# The workflow in .github/workflows/review-policy.yml enforces:
+# - approval from Aabhinavkaushal
+# - approval from one of dishant-zerocarbon, muskan-zero12, muskan-zero13
+* @Aabhinavkaushal @dishant-zerocarbon @muskan-zero12 @muskan-zero13
