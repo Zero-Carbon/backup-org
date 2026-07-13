@@ -1,0 +1,66 @@
+name: Required reviewer policy
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, ready_for_review]
+  pull_request_review:
+    types: [submitted, dismissed]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  required-reviewer-policy:
+    name: required-reviewer-policy
+    if: ${{ github.event.pull_request.draft == false }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify mandatory approvals
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          gh api --paginate "repos/${REPOSITORY}/pulls/${PR_NUMBER}/reviews" > reviews.jsonl
+          python3 <<'PY'
+          import json
+          import sys
+
+          mandatory = "Aabhinavkaushal"
+          secondary_group = ["dishant-zerocarbon","muskan-zero12","muskan-zero13"]
+          reviews = []
+          with open("reviews.jsonl", "r", encoding="utf-8") as handle:
+              for line in handle:
+                  line = line.strip()
+                  if not line:
+                      continue
+                  payload = json.loads(line)
+                  if isinstance(payload, list):
+                      reviews.extend(payload)
+                  else:
+                      reviews.append(payload)
+
+          latest_state = {}
+          for review in reviews:
+              user = (review.get("user") or {}).get("login")
+              state = review.get("state")
+              if user and state:
+                  latest_state[user] = state
+
+          missing = []
+          if latest_state.get(mandatory) != "APPROVED":
+              missing.append(f"approval from {mandatory}")
+          if not any(latest_state.get(user) == "APPROVED" for user in secondary_group):
+              missing.append("approval from one of " + ", ".join(secondary_group))
+
+          if missing:
+              print("Required reviewer policy failed: missing " + " and ".join(missing))
+              print("Latest review states:")
+              for user, state in sorted(latest_state.items()):
+                  print(f"- {user}: {state}")
+              sys.exit(1)
+
+          print("Required reviewer policy passed.")
+          PY
