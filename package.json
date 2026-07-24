@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node --check backup-repos.js && for file in src/*.js; do node --check \"$file\"; done"
   },
   "keywords": [],
   "author": "",
