@@ -10,6 +10,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { readConfig, validateConfig } = require('./src/config');
+const { ensureBackupWriteAccess } = require('./src/permission-check');
 const { cloneAndMirrorRepo } = require('./src/repo-backup');
 
 async function listSourceRepos(sourceOctokit, sourceOrg) {
@@ -37,6 +38,13 @@ async function main() {
 
   const sourceOctokit = new Octokit({ auth: config.sourceToken });
   const backupOctokit = new Octokit({ auth: config.backupToken });
+
+  try {
+    await ensureBackupWriteAccess(backupOctokit, config);
+  } catch (error) {
+    console.error(`❌ Backup token validation failed: ${error.message}`);
+    process.exit(1);
+  }
 
   let repos;
   try {
