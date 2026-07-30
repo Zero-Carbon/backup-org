@@ -4,19 +4,26 @@ const {
   removePullRequestRefs,
   stripWorkflowFilesFromMirror
 } = require('./git-sanitizer');
+const { retryGitHubApi } = require('./github-api-retry');
 
 async function deleteBackupRepo(backupOctokit, repoName, config) {
   try {
-    await backupOctokit.repos.get({
-      owner: config.backupOrg,
-      repo: repoName
-    });
+    await retryGitHubApi(
+      () => backupOctokit.repos.get({
+        owner: config.backupOrg,
+        repo: repoName
+      }),
+      `Checking ${config.backupOrg}/${repoName}`
+    );
 
     console.log(`  → Deleting existing backup...`);
-    await backupOctokit.repos.delete({
-      owner: config.backupOrg,
-      repo: repoName
-    });
+    await retryGitHubApi(
+      () => backupOctokit.repos.delete({
+        owner: config.backupOrg,
+        repo: repoName
+      }),
+      `Deleting ${config.backupOrg}/${repoName}`
+    );
     console.log(`  ✓ Deleted old backup`);
     await new Promise(resolve => setTimeout(resolve, 2000));
     return true;
@@ -38,24 +45,30 @@ async function deleteBackupRepo(backupOctokit, repoName, config) {
 
 async function createBackupRepo(backupOctokit, repo, config) {
   console.log(`  → Creating backup repository...`);
-  const { data } = await backupOctokit.repos.createInOrg({
-    org: config.backupOrg,
-    name: repo.name,
-    description: `[BACKUP] ${repo.description || 'No description'}`,
-    private: repo.private,
-    has_issues: false,
-    has_wiki: false,
-    has_projects: false
-  });
+  const { data } = await retryGitHubApi(
+    () => backupOctokit.repos.createInOrg({
+      org: config.backupOrg,
+      name: repo.name,
+      description: `[BACKUP] ${repo.description || 'No description'}`,
+      private: repo.private,
+      has_issues: false,
+      has_wiki: false,
+      has_projects: false
+    }),
+    `Creating ${config.backupOrg}/${repo.name}`
+  );
   console.log(`  ✓ Created: ${data.html_url}`);
   return data;
 }
 
 async function getExistingBackupRepo(backupOctokit, repoName, config) {
-  const { data } = await backupOctokit.repos.get({
-    owner: config.backupOrg,
-    repo: repoName
-  });
+  const { data } = await retryGitHubApi(
+    () => backupOctokit.repos.get({
+      owner: config.backupOrg,
+      repo: repoName
+    }),
+    `Loading ${config.backupOrg}/${repoName}`
+  );
   console.log(`  ✓ Using existing backup repo: ${data.html_url}`);
   return data;
 }
